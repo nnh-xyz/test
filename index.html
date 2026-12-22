@@ -17,7 +17,7 @@ footer{text-align:center;color:var(--sub);font-size:13px;padding:20px 0}.sr{posi
 @media(max-width:480px){.wrap{width:94%}.parts{gap:5px}.parts button{padding:9px 7px;font-size:12px}.parts button span{font-size:11px}.question{padding:13px}.bottom{gap:5px}.bottom button{font-size:13px;padding:10px 8px}.answer{padding:10px;font-size:15px;gap:9px}.letter{width:26px;height:26px;flex-basis:26px}.num{gap:6px;align-items:baseline}.num span{font-size:12px}.info{padding:12px}.figure{padding:6px}.brand{font-size:17px}#grid{grid-template-columns:repeat(8,1fr)}}
 
 
-.music{padding:12px 16px;margin-bottom:20px}.music h2{font-size:16px}.music a{color:var(--blue);font-size:14px}.music-player{width:min(480px,100%);min-height:200px;aspect-ratio:16/9;margin-top:10px}.music-player[hidden]{display:none}.music-player iframe{display:block;width:100%;height:100%;min-height:200px;border:0;border-radius:9px}
+.music{padding:12px 16px;margin-bottom:20px}.music h2{font-size:16px}.music a,.music small{font-size:14px}.music a{color:var(--blue)}.music audio{display:block;width:min(100%,480px);margin:8px 0}.music small{display:block;margin-bottom:4px}.music small[hidden]{display:none}
 </style></head>
 <body>
 <header><div class="wrap head"><div class="brand"><span class="logo">✓</span><div>Lọc đề thông minh<small>TIN 4 · 402 câu gốc</small></div></div><nav aria-label="Chế độ"><button id="study" class="on">Học theo chủ đề</button><button id="exam">Ôn thi</button></nav><div class="util"><button id="help" class="square" title="Hướng dẫn" aria-label="Hướng dẫn">?</button><button id="theme" class="square" title="Đổi giao diện" aria-label="Đổi giao diện">☾</button></div></div></header>
@@ -25,11 +25,9 @@ footer{text-align:center;color:var(--sub);font-size:13px;padding:20px 0}.sr{posi
 <div class="parts" role="group" aria-label="Phần đề"><button data-part="0"><strong>Microsoft Project</strong><span id="mpCount">245 câu</span></button><button data-part="1"><strong>Web &amp; Network</strong><span id="webCount">157 câu</span></button><button data-part="all"><strong>Toàn bộ đề</strong><span>402 câu</span></button></div>
 
 <section class="panel music" aria-labelledby="musicTitle">
-  <div class="row">
-    <h2 id="musicTitle">Nhạc ôn tập</h2>
-    <button id="musicToggle" type="button" aria-controls="musicPlayer" aria-expanded="false">Bật nhạc</button>
-  </div>
-  <div id="musicPlayer" class="music-player" hidden></div>
+  <h2 id="musicTitle">Nhạc ôn tập</h2>
+  <audio id="musicPlayer" aria-label="Nhạc ôn tập" src="./nhac.mp3" controls loop preload="none"></audio>
+  <small id="musicStatus" role="status" hidden>Chưa tải được nhạc MP3. Bạn có thể nghe trên YouTube.</small>
   <a href="https://www.youtube.com/watch?v=mM8bNIndTbw" target="_blank" rel="noopener noreferrer">Mở trên YouTube</a>
 </section>
 <div class="layout"><div><div class="panel question" id="task"></div><div id="status" class="status-line" aria-live="polite"></div></div>
@@ -104,38 +102,25 @@ $('zoomClose').onclick=()=>$('zoom').close();$('zoom').onclick=e=>{if(e.target==
 document.addEventListener('keydown',e=>{if($('dialog').open||$('zoom').open||e.ctrlKey||e.altKey||e.metaKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowLeft'){move(-1);e.preventDefault()}else if(e.key==='ArrowRight'){move(1);e.preventDefault()}else if(/^[1-5]$/.test(e.key)){answer(+e.key-1)}else if(e.key.toLowerCase()==='b'){$('bookmark').click()}});
 clear();draw();setInterval(clock,1000)
 
-const musicPlayer=$('musicPlayer'),musicToggle=$('musicToggle'),musicKey='tin4-youtube-music';
-const musicObserver=new IntersectionObserver(([entry])=>{
-  if(!musicPlayer.hidden&&entry.intersectionRatio>.5)loadMusic();
-},{threshold:[.51]});
-function loadMusic(){
-  musicObserver.disconnect();
-  const player=document.createElement('iframe');
-  player.src='https://www.youtube.com/embed/mM8bNIndTbw?autoplay=1&playsinline=1&loop=1&playlist=mM8bNIndTbw';
-  player.title='Nhạc ôn tập trên YouTube';
-  player.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
-  player.referrerPolicy='strict-origin-when-cross-origin';
-  player.allowFullscreen=true;
-  musicPlayer.replaceChildren(player);
+const musicPlayer=$('musicPlayer'),musicStatus=$('musicStatus'),musicKey='tin4-youtube-music';
+function saveMusicPreference(value){
+  try{localStorage.setItem(musicKey,value)}catch{}
 }
-function setMusic(enabled){
-  musicPlayer.hidden=!enabled;
-  musicToggle.textContent=enabled?'Tắt nhạc':'Bật nhạc';
-  musicToggle.setAttribute('aria-expanded',String(enabled));
-  if(enabled)musicObserver.observe(musicPlayer);
-  else{
-    musicObserver.disconnect();
-    musicPlayer.replaceChildren();
-  }
-}
-let musicEnabled=true;
-try{musicEnabled=localStorage.getItem(musicKey)!=='off'}catch{}
-setMusic(musicEnabled);
-musicToggle.onclick=()=>{
-  musicEnabled=!musicEnabled;
-  setMusic(musicEnabled);
-  try{localStorage.setItem(musicKey,musicEnabled?'on':'off')}catch{}
-};
+musicPlayer.addEventListener('play',()=>{
+  if(navigator.audioSession)navigator.audioSession.type='playback';
+});
+musicPlayer.addEventListener('playing',()=>{
+  musicStatus.hidden=true;
+  saveMusicPreference('on');
+});
+musicPlayer.addEventListener('pause',()=>{
+  if(!musicPlayer.error&&musicPlayer.currentTime>0)saveMusicPreference('off');
+});
+musicPlayer.addEventListener('error',()=>{musicStatus.hidden=false});
+let autoplayMusic=true;
+try{autoplayMusic=localStorage.getItem(musicKey)!=='off'}catch{}
+if(autoplayMusic)musicPlayer.play().catch(()=>{});
+
 })();
 
 </script></body></html>
